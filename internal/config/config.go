@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 )
 
 // Config holds the server settings.
@@ -15,6 +16,9 @@ type Config struct {
 	// DatabaseURL is the SQLite file path or PostgreSQL URL, from DATABASE_URL
 	// (default grobr.db for SQLite).
 	DatabaseURL string
+	// CORSOrigins lists the browser origins allowed to call the API, from the
+	// comma-separated CORS_ALLOWED_ORIGINS (default "*", any origin).
+	CORSOrigins []string
 }
 
 // FromEnv builds a Config from the environment.
@@ -23,6 +27,11 @@ func FromEnv() (Config, error) {
 		Addr:        ":" + getenv("PORT", "8080"),
 		DBDriver:    getenv("DB_DRIVER", "sqlite"),
 		DatabaseURL: os.Getenv("DATABASE_URL"),
+	}
+	for _, o := range strings.Split(getenv("CORS_ALLOWED_ORIGINS", "*"), ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			c.CORSOrigins = append(c.CORSOrigins, o)
+		}
 	}
 	switch c.DBDriver {
 	case "sqlite":
