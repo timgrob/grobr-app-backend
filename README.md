@@ -21,6 +21,10 @@ Configuration (environment variables):
 
 Migrations run automatically on startup.
 
+## Docker and deployment
+
+`docker compose up -d --build` runs the API with PostgreSQL (copy `.env.example` to `.env` first). See [DEPLOY.md](DEPLOY.md) for running it on a server with HTTPS, the yearly routine and backups.
+
 ## API
 
 All responses are JSON. `{year}` is a quiz year such as `2026`, or `current` for the newest published quiz. Unpublished quizzes return 404. Correct answers and explanations are never included.
@@ -42,7 +46,7 @@ curl localhost:8080/api/v1/quizzes/current/questions?category=math
 
 ## Adding a year's questions
 
-Questions live in one YAML file per year under `questions/`. Start from [`questions/example.yaml`](questions/example.yaml), which shows every option:
+Questions live in one YAML file per year under `questions/`. These files contain the answers, so only `example.yaml` is committed (the repository is public); keep your real files local. Start from [`questions/example.yaml`](questions/example.yaml), which shows every option:
 
 - a **multiple-choice** question lists `options` and marks one or more with `correct: true`
 - a **free-text** question lists the accepted `answers` instead
