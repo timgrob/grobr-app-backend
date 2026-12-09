@@ -11,8 +11,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/timgrob/grobr-app-backend/internal/api"
 	"github.com/timgrob/grobr-app-backend/internal/config"
 	"github.com/timgrob/grobr-app-backend/internal/db"
+	"github.com/timgrob/grobr-app-backend/internal/quiz"
 )
 
 func main() {
@@ -47,8 +49,9 @@ func run() error {
 		}
 		w.Write([]byte("ok"))
 	})
+	api.New(quiz.NewStore(database.DB), slog.Default()).Routes(mux)
 
-	srv := &http.Server{Addr: cfg.Addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Addr: cfg.Addr, Handler: api.CORS(cfg.CORSOrigins, mux), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
