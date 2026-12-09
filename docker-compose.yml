@@ -8,9 +8,10 @@ services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    # POSTGRES_PASSWORD comes from .env (see .env.example).
+    env_file: .env
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-grobr}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-grobr}
     volumes:
       - pgdata:/var/lib/postgresql/data
