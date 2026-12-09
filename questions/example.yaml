@@ -1,0 +1,68 @@
+# Example quiz file. Copy it to questions/<year>.yaml, edit, then run:
+#   go run ./cmd/import -check questions/2026.yaml   # validate only
+#   go run ./cmd/import questions/2026.yaml          # load into the database
+#
+# Re-importing the same year replaces all of that year's questions.
+# Set published: true when the quiz should be visible to the frontend.
+
+year: 2026
+title: Grob Family Christmas Quiz 2026
+description: Who paid attention at school? Let's find out!
+published: false
+
+categories:
+  - slug: math
+    name: High-school math
+    description: Algebra, geometry and a bit of calculus.
+    questions:
+      # Multiple choice: list options and mark one or more with correct: true.
+      - prompt: What is the derivative of x²?
+        points: 2
+        explanation: Power rule, d/dx xⁿ = n·xⁿ⁻¹.
+        options:
+          - text: 2x
+            correct: true
+          - text: x
+          - text: x³/3
+          - text: "2"
+      # Free text: list the accepted answers instead of options.
+      - prompt: What is the sum of the interior angles of a triangle, in degrees?
+        answers: ["180", "180°", "180 degrees"]
+
+  - slug: medicine
+    name: Medicine
+    questions:
+      - prompt: Which is the largest organ of the human body?
+        options:
+          - text: Liver
+          - text: Skin
+            correct: true
+          - text: Brain
+          - text: Lungs
+      - prompt: How many bones does an adult human skeleton have (typically)?
+        answers: ["206"]
+
+  - slug: literature
+    name: High-school literature
+    questions:
+      - prompt: Who wrote "Faust"?
+        options:
+          - text: Friedrich Schiller
+          - text: Johann Wolfgang von Goethe
+            correct: true
+          - text: Thomas Mann
+      - prompt: In which city is Shakespeare's "Romeo and Juliet" set?
+        answers: ["Verona"]
+
+  - slug: chemistry
+    name: Chemistry
+    questions:
+      - prompt: What is the chemical symbol for gold?
+        options:
+          - text: Ag
+          - text: Au
+            correct: true
+          - text: Gd
+          - text: Go
+      - prompt: What is the pH of pure water at 25 °C?
+        answers: ["7", "7.0"]
