@@ -3,7 +3,7 @@ A backend, which serves riddle questions via a rest API.
 
 ## Running locally
 
-Requires Go 1.24+.
+Requires Go 1.26+ (older Go versions download it automatically).
 
 ```sh
 go run ./cmd/server            # SQLite file grobr.db, port 8080
@@ -20,6 +20,10 @@ Configuration (environment variables):
 | `CORS_ALLOWED_ORIGINS` | `*` | Comma-separated browser origins allowed to call the API, e.g. `https://quiz.example.com` |
 
 Migrations run automatically on startup.
+
+## Docker and deployment
+
+`docker compose up -d --build` runs the API with PostgreSQL (copy `.env.example` to `.env` first). See [DEPLOY.md](DEPLOY.md) for running it on a server with HTTPS, the yearly routine and backups.
 
 ## API
 
@@ -42,7 +46,7 @@ curl localhost:8080/api/v1/quizzes/current/questions?category=math
 
 ## Adding a year's questions
 
-Questions live in one YAML file per year under `questions/`. Start from [`questions/example.yaml`](questions/example.yaml), which shows every option:
+Questions live in one YAML file per year under `questions/`. These files contain the answers, so only `example.yaml` is committed (the repository is public); keep your real files local. Start from [`questions/example.yaml`](questions/example.yaml), which shows every option:
 
 - a **multiple-choice** question lists `options` and marks one or more with `correct: true`
 - a **free-text** question lists the accepted `answers` instead

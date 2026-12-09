@@ -1,0 +1,6 @@
+.git
+.github
+*.db
+*.out
+coverage.*
+.env
