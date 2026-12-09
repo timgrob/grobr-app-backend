@@ -10,11 +10,69 @@ import (
 // Store reads and writes quiz data. Queries use $N placeholders, which both
 // PostgreSQL and SQLite understand, so the same SQL runs on either.
 type Store struct {
-	db *sql.DB
+	conn *sql.DB
+	tx   *sql.Tx // set inside WithTx
+	db   querier // conn or tx
+}
+
+type querier interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 // NewStore returns a Store backed by db.
-func NewStore(db *sql.DB) *Store { return &Store{db: db} }
+func NewStore(db *sql.DB) *Store { return &Store{conn: db, db: db} }
+
+// WithTx runs fn with a Store whose operations all happen in one
+// transaction. The transaction is committed if fn returns nil and rolled back
+// otherwise.
+func (s *Store) WithTx(ctx context.Context, fn func(*Store) error) error {
+	if s.tx != nil {
+		return fn(s)
+	}
+	tx, err := s.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after commit
+	if err := fn(&Store{conn: s.conn, tx: tx, db: tx}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// UpsertQuiz inserts the quiz for q.Year or updates the title, description
+// and published flag of the existing one, and sets q.ID and q.CreatedAt.
+func (s *Store) UpsertQuiz(ctx context.Context, q *Quiz) error {
+	err := s.db.QueryRowContext(ctx,
+		`INSERT INTO quizzes (year, title, description, published) VALUES ($1, $2, $3, $4)
+		 ON CONFLICT (year) DO UPDATE SET title = excluded.title,
+		   description = excluded.description, published = excluded.published
+		 RETURNING id, created_at`,
+		q.Year, q.Title, q.Description, q.Published,
+	).Scan(&q.ID, &q.CreatedAt)
+	if err != nil {
+		return fmt.Errorf("upsert quiz %d: %w", q.Year, err)
+	}
+	return nil
+}
+
+// DeleteQuestions removes all questions (and their options) of a quiz and
+// returns how many were deleted.
+func (s *Store) DeleteQuestions(ctx context.Context, quizID int64) (int64, error) {
+	// Options are deleted explicitly rather than relying on ON DELETE CASCADE,
+	// which SQLite only honours when foreign keys are enabled.
+	if _, err := s.db.ExecContext(ctx,
+		`DELETE FROM question_options WHERE question_id IN (SELECT id FROM questions WHERE quiz_id = $1)`, quizID); err != nil {
+		return 0, fmt.Errorf("delete question options: %w", err)
+	}
+	res, err := s.db.ExecContext(ctx, `DELETE FROM questions WHERE quiz_id = $1`, quizID)
+	if err != nil {
+		return 0, fmt.Errorf("delete questions: %w", err)
+	}
+	return res.RowsAffected()
+}
 
 // CreateQuiz inserts a quiz and sets its ID.
 func (s *Store) CreateQuiz(ctx context.Context, q *Quiz) error {
@@ -103,32 +161,28 @@ func (s *Store) CreateQuestion(ctx context.Context, q *Question) error {
 	if !q.Kind.Valid() {
 		return fmt.Errorf("create question: invalid kind %q", q.Kind)
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("create question: %w", err)
-	}
-	defer tx.Rollback() //nolint:errcheck // no-op after commit
-
-	err = tx.QueryRowContext(ctx,
-		`INSERT INTO questions (quiz_id, category_id, position, kind, prompt, points, explanation)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-		q.QuizID, q.CategoryID, q.Position, string(q.Kind), q.Prompt, q.Points, q.Explanation,
-	).Scan(&q.ID)
-	if err != nil {
-		return fmt.Errorf("create question: %w", err)
-	}
-	for i := range q.Options {
-		o := &q.Options[i]
-		err = tx.QueryRowContext(ctx,
-			`INSERT INTO question_options (question_id, position, text, is_correct)
-			 VALUES ($1, $2, $3, $4) RETURNING id`,
-			q.ID, o.Position, o.Text, o.IsCorrect,
-		).Scan(&o.ID)
+	return s.WithTx(ctx, func(tx *Store) error {
+		err := tx.db.QueryRowContext(ctx,
+			`INSERT INTO questions (quiz_id, category_id, position, kind, prompt, points, explanation)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+			q.QuizID, q.CategoryID, q.Position, string(q.Kind), q.Prompt, q.Points, q.Explanation,
+		).Scan(&q.ID)
 		if err != nil {
-			return fmt.Errorf("create question option: %w", err)
+			return fmt.Errorf("create question: %w", err)
 		}
-	}
-	return tx.Commit()
+		for i := range q.Options {
+			o := &q.Options[i]
+			err = tx.db.QueryRowContext(ctx,
+				`INSERT INTO question_options (question_id, position, text, is_correct)
+				 VALUES ($1, $2, $3, $4) RETURNING id`,
+				q.ID, o.Position, o.Text, o.IsCorrect,
+			).Scan(&o.ID)
+			if err != nil {
+				return fmt.Errorf("create question option: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 // ListQuestions returns the questions of a quiz with their options, ordered by
