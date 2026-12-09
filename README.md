@@ -3,7 +3,7 @@ A backend, which serves riddle questions via a rest API.
 
 ## Running locally
 
-Requires Go 1.24+.
+Requires Go 1.26+ (older Go versions download it automatically).
 
 ```sh
 go run ./cmd/server            # SQLite file grobr.db, port 8080

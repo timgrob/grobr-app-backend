@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # ---- build ----
-FROM golang:1.24-alpine AS build
+# Keep in sync with the go directive in go.mod.
+FROM golang:1.26-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
